@@ -7,6 +7,12 @@ if (!BOT_TOKEN || !CHAT_ID) {
   process.exit(1);
 }
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
 async function sendTelegramMessage(text: string): Promise<boolean> {
   const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
 
@@ -34,11 +40,19 @@ async function notifyError(error: string): Promise<void> {
 const server = Bun.serve({
   port: PORT,
   async fetch(req) {
+    // Handle CORS preflight
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders,
+      });
+    }
+
     // Only accept POST requests
     if (req.method !== "POST") {
       return new Response(JSON.stringify({ error: "Method not allowed" }), {
         status: 405,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
@@ -52,7 +66,7 @@ const server = Bun.serve({
           JSON.stringify({ error: "Missing required fields: contact_type and contact_text" }),
           {
             status: 400,
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...corsHeaders },
           }
         );
       }
@@ -67,13 +81,13 @@ const server = Bun.serve({
         await notifyError(errorMsg);
         return new Response(JSON.stringify({ error: errorMsg }), {
           status: 500,
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...corsHeaders },
         });
       }
 
       return new Response(JSON.stringify({ success: true }), {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Unknown error";
@@ -82,7 +96,7 @@ const server = Bun.serve({
 
       return new Response(JSON.stringify({ error: "Internal server error" }), {
         status: 500,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
   },
